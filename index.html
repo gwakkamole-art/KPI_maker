@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>KPI 표 생성기 - 설정기준 복사 포함</title>
+    <style>
+        @font-face { font-family: 'Pretendard'; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.0/Pretendard-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+        :root { --primary: #2E4CB2; --bg: #F0F5FF; --white: #ffffff; --green: #00BFA5; }
+        body { font-family: 'Pretendard', sans-serif; background: var(--bg); margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1400px; margin: 0 auto; padding-bottom: 50px; }
+        
+        /* 상단 헤더 및 가이드 */
+        .header-area { display: flex; justify-content: center; align-items: center; position: relative; margin-bottom: 25px; }
+        h2 { color: var(--primary); margin: 0; font-weight: 700; }
+        .btn-guide { position: absolute; right: 0; background: #fff; border: 1px solid var(--primary); color: var(--primary); padding: 8px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; }
+
+        /* 컨트롤 바 (한 줄 레이아웃) */
+        .control-bar { background: var(--white); padding: 20px; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); position: sticky; top: 15px; z-index: 100; border: 1px solid #dce8ff; display: flex; flex-direction: column; gap: 15px; }
+        .row { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+        .btn-row { display: flex; gap: 10px; justify-content: center; margin-top: 5px; }
+
+        .month-input { width: 50px; font-weight: bold; text-align: center; border: 2px solid var(--primary); border-radius: 8px; padding: 8px; color: var(--primary); }
+        input[type="text"] { padding: 8px; border: 1px solid #ccc; border-radius: 8px; }
+
+        /* 버튼 최적화 */
+        .main-btn { padding: 10px 20px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 0.95rem; cursor: pointer; font-weight: bold; flex: 1; max-width: 300px; }
+        .calc-btn { background: var(--green); }
+
+        /* 카드 그리드 */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 15px; margin-top: 25px; }
+        .card { background: white; padding: 20px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border: 1px solid #eee; border-top: 5px solid var(--primary); position: relative; }
+        .btn-del { position: absolute; top: 15px; right: 15px; color: #aaa; background: none; border: none; cursor: pointer; font-weight: bold; }
+        .batch-input { width: 100%; padding: 10px; border: 1px solid #dce8ff; border-radius: 8px; box-sizing: border-box; margin-bottom: 8px; font-size: 0.9rem; }
+        .tip { font-size: 0.8rem; color: #e67e22; margin-bottom: 10px; font-weight: bold; }
+
+        /* 결과 표 스타일 및 ★복사 반응★ */
+        .table-wrapper { background: white; padding: 20px; border-radius: 20px; margin-top: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 1200px; border: 1px solid #333; }
+        th, td { border: 1px solid #333; padding: 12px; text-align: center; font-size: 13px; cursor: pointer; transition: background 0.2s, color 0.2s; }
+        .kpi-row { background: #ffffd1; font-weight: bold; font-size: 15px; }
+        .desc-row td { text-align: left; vertical-align: top; white-space: pre-line; line-height: 1.7; font-size: 11px; }
+        
+        /* ★ 복사 시 반짝이는 효과 ★ */
+        .copy-flash { background: var(--green) !important; color: white !important; transition: none !important; }
+
+        /* 모달 및 토스트 */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+        .modal-content { background: #fff; margin: 10% auto; padding: 30px; border-radius: 20px; max-width: 600px; position: relative; line-height: 1.8; }
+        .close { position: absolute; top: 20px; right: 20px; cursor: pointer; font-size: 24px; color: #aaa; }
+        #toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #333; color: #fff; padding: 12px 25px; border-radius: 30px; display: none; font-weight: bold; z-index: 1000; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-area">
+        <h2>📊 KPI 표 생성기</h2>
+        <button class="btn-guide" onclick="toggleModal(true)">📖 사용 방법 가이드</button>
+    </div>
+    
+    <div class="control-bar">
+        <div class="row">
+            <div><strong>📅 기준 월:</strong> <input type="number" id="targetMonth" class="month-input" value="2"> 월</div>
+            <input type="text" id="newItemName" placeholder="새 항목 이름">
+            <input type="text" id="newItemUnit" placeholder="단위">
+            <button onclick="addItem()" style="background:var(--primary); color:white; border:none; padding:8px 15px; border-radius:8px; cursor:pointer; font-weight:bold;">＋ 추가</button>
+        </div>
+        <div class="btn-row">
+            <button class="main-btn" onclick="buildTable()">📊 표 데이터 생성 (클릭 시 복사)</button>
+            <button class="main-btn calc-btn" onclick="rotateData()">🔄 이번 달 데이터로 갱신</button>
+        </div>
+    </div>
+
+    <div class="grid" id="inputGrid"></div>
+    <div class="table-wrapper" id="tableArea" style="display:none;"></div>
+</div>
+
+<div id="guideModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="toggleModal(false)">&times;</span>
+        <h3>📖 프로그램 사용 가이드</h3>
+        <p>1. <strong>데이터 입력</strong>: 공백으로 숫자 3개를 구분해 넣으세요 (자동 저장됨).</p>
+        <p>2. <strong>표 복사</strong>: 생성된 표의 <strong>수치 칸</strong>이나 <strong>설정기준 칸</strong>을 누르면 반짝이며 복사됩니다.</p>
+        <p>3. <strong>데이터 갱신</strong>: [데이터 갱신]을 누르면 맨 앞 데이터가 삭제되고 입력한 새 데이터가 추가됩니다.</p>
+    </div>
+</div>
+
+<div id="toast">✅ 복사되었습니다!</div>
+
+<script>
+    let items = JSON.parse(localStorage.getItem('kpiData')) || [
+        { name: "광고 제외 조회수", unit: "회", group: "채널 KPI", data: "114234 135913 166298", mode: "round_1" },
+        { name: "구독자", unit: "명", group: "채널 KPI", data: "472 541 686", mode: "floor_1" }
+    ];
+
+    function toggleModal(show) { document.getElementById('guideModal').style.display = show ? 'block' : 'none'; }
+
+    function renderInputs() {
+        const grid = document.getElementById('inputGrid');
+        grid.innerHTML = '';
+        items.forEach((item, i) => {
+            grid.innerHTML += `
+                <div class="card">
+                    <button class="btn-del" onclick="deleteItem(${i})">✖</button>
+                    <h3>${item.name} (${item.unit})</h3>
+                    <input type="text" class="batch-input" id="input_${i}" value="${item.data || ''}" placeholder="수치 3개 공백 구분" oninput="saveData()">
+                    <div class="tip">예: 114234 135913 166298</div>
+                    <select id="mode_${i}" style="width:100%; padding:8px; border-radius:8px; border:1px solid #ccc;" onchange="saveData()">
+                        <option value="round_1" ${item.mode === 'round_1' ? 'selected' : ''}>일의 자리 반올림</option>
+                        <option value="floor_1" ${item.mode === 'floor_1' ? 'selected' : ''}>일의 자리 절삭</option>
+                    </select>
+                </div>`;
+        });
+    }
+
+    function rotateData() {
+        const newData = prompt("이번 달에 추가할 데이터를 항목 순서대로 공백 구분하여 입력하세요.");
+        if (!newData) return;
+        const newVals = newData.trim().split(/\s+/);
+        items.forEach((item, i) => {
+            const vals = (document.getElementById(`input_${i}`).value || "").trim().split(/\s+/).filter(v => v !== '');
+            if (vals.length >= 3) {
+                vals.shift();
+                if (newVals[i]) vals.push(newVals[i]);
+                document.getElementById(`input_${i}`).value = vals.join(' ');
+            }
+        });
+        saveData();
+        renderInputs();
+    }
+
+    function buildTable() {
+        saveData();
+        const month = document.getElementById('targetMonth').value;
+        const results = items.map((item, i) => {
+            const vals = (item.data || "").split(/\s+/).filter(v => v !== '').map(Number);
+            if(vals.length < 3) return { val: "-", desc: "-" };
+            
+            const raw = (vals.reduce((a,b)=>a+b,0)/3)*1.2;
+            const mode = document.getElementById(`mode_${i}`).value;
+            let finalVal, note;
+            
+            if(mode === 'round_1') { finalVal = Math.round(raw/10)*10; note = "* 일의 자리 반올림"; }
+            else { finalVal = Math.floor(raw/10)*10; note = "* 일의 자리 절삭"; }
+            
+            const descText = `(${vals.map(v=>v.toLocaleString()).join('+')})/3×1.2=${raw.toLocaleString()}\n${month}월 KPI: ${finalVal.toLocaleString()} (${item.unit})\n${note}`;
+            
+            return { val: finalVal.toLocaleString(), desc: descText };
+        });
+
+        let html = `<table><thead><tr><th style="background:#f2f2f2; width:80px;">구분</th>`;
+        items.forEach(item => html += `<th>${item.name} (${item.unit})</th>`);
+        html += `</tr></thead><tbody><tr class="kpi-row"><td style="background:#f2f2f2;">KPI</td>`;
+        
+        // KPI 수치 복사 가능하게
+        results.forEach(res => {
+            html += `<td onclick="copyEffect(this, '${res.val}')">${res.val}</td>`;
+        });
+        
+        html += `</tr><tr class="desc-row"><td style="background:#f2f2f2; text-align:center; font-weight:bold;">설정기준</td>`;
+        
+        // ★ 설정기준 복사 가능하게 (기능 추가) ★
+        results.forEach(res => {
+            const safeDesc = res.desc.replace(/\n/g, '\\n').replace(/'/g, "\\'");
+            html += `<td onclick="copyEffect(this, '${safeDesc}')">${res.desc}</td>`;
+        });
+        
+        html += `</tr></tbody></table>`;
+        document.getElementById('tableArea').innerHTML = html;
+        document.getElementById('tableArea').style.display = 'block';
+    }
+
+    function copyEffect(el, text) {
+        if (!text || text === "-") return;
+        // 줄바꿈 문자 처리
+        const cleanText = text.replace(/\\n/g, '\n');
+        navigator.clipboard.writeText(cleanText).then(() => {
+            el.classList.add('copy-flash');
+            setTimeout(() => el.classList.remove('copy-flash'), 200);
+            const t = document.getElementById('toast');
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 1000);
+        });
+    }
+
+    function saveData() {
+        items.forEach((item, i) => { 
+            const inputEl = document.getElementById(`input_${i}`);
+            const modeEl = document.getElementById(`mode_${i}`);
+            if(inputEl) item.data = inputEl.value; 
+            if(modeEl) item.mode = modeEl.value;
+        });
+        localStorage.setItem('kpiData', JSON.stringify(items));
+    }
+
+    function addItem() {
+        const name = document.getElementById('newItemName').value;
+        if(!name) return;
+        items.push({ name, unit: document.getElementById('newItemUnit').value || '건', data: '', mode: 'round_1' });
+        renderInputs();
+        saveData();
+    }
+
+    function deleteItem(index) {
+        if(confirm("삭제하시겠습니까?")) { items.splice(index, 1); renderInputs(); saveData(); }
+    }
+
+    renderInputs();
+</script>
+</body>
+</html>
